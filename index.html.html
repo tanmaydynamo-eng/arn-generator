@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARN Free Generator – Innomoulds</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: #f0f4f8;
+  min-height: 100vh;
+  padding: 20px 16px 40px;
+  color: #1a2332;
+}
+header {
+  background: linear-gradient(135deg, #1F4E79 0%, #2d6fa8 100%);
+  color: white; padding: 18px 24px; border-radius: 12px;
+  margin-bottom: 20px; display: flex; align-items: center; gap: 14px;
+}
+header .logo {
+  width: 46px; height: 46px; background: #E8A020; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 900; font-size: 17px; color: white; flex-shrink: 0;
+}
+header h1 { font-size: 19px; font-weight: 700; }
+header p { font-size: 12px; opacity: 0.75; margin-top: 2px; }
+
+.free-badge {
+  background: #d1fae5; border: 1.5px solid #34d399; color: #065f46;
+  border-radius: 12px; padding: 12px 18px; margin-bottom: 20px;
+  font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 10px;
+}
+
+.card {
+  background: white; border-radius: 12px; padding: 22px;
+  margin-bottom: 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+.card h2 {
+  font-size: 12px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.8px; color: #1F4E79; margin-bottom: 16px;
+  padding-bottom: 10px; border-bottom: 2px solid #EBF3FB;
+}
+
+.upload-zone {
+  border: 2.5px dashed #b8d0e8; border-radius: 12px; padding: 36px 20px;
+  text-align: center; cursor: pointer; transition: all 0.2s;
+  background: #f8fafc; position: relative;
+}
+.upload-zone:hover, .upload-zone.dragover { border-color: #1F4E79; background: #EBF3FB; }
+.upload-zone input[type=file] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+}
+.upload-icon { font-size: 40px; margin-bottom: 10px; }
+.upload-zone h3 { font-size: 15px; font-weight: 700; color: #1F4E79; margin-bottom: 6px; }
+.upload-zone p { font-size: 12px; color: #7a8fa6; }
+
+.upload-list { margin-top: 14px; }
+.upload-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+  background: #f8fafc; border-radius: 8px; margin-bottom: 8px; border: 1.5px solid #e2eaf3;
+}
+.upload-item img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid #ddd; }
+.upload-item .name { font-size: 13px; font-weight: 600; flex: 1; color: #1a2332; }
+.upload-item .status { font-size: 12px; font-weight: 600; }
+.s-pending { color: #92580a; }
+.s-reading { color: #1F4E79; }
+.s-done { color: #15803d; }
+.s-error { color: #dc2626; }
+
+/* Progress bar */
+.progress-wrap { margin-top: 8px; background: #e2eaf3; border-radius: 99px; height: 6px; display: none; }
+.progress-bar { height: 6px; background: #1F4E79; border-radius: 99px; transition: width 0.3s; width: 0%; }
+
+.process-btn {
+  background: #1F4E79; color: white; border: none; border-radius: 10px;
+  padding: 13px 24px; font-size: 14px; font-weight: 700; cursor: pointer;
+  width: 100%; margin-top: 14px; transition: background 0.2s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.process-btn:hover { background: #163a5c; }
+.process-btn:disabled { background: #9ab3c9; cursor: not-allowed; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner {
+  width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.4);
+  border-top-color: white; border-radius: 50%; animation: spin 0.8s linear infinite; display: none;
+}
+
+/* Result cards */
+.result-card { background: white; border: 1.5px solid #e2eaf3; border-radius: 10px; margin-bottom: 14px; overflow: hidden; }
+.result-header { background: #EBF3FB; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
+.result-header .inv-title { font-size: 14px; font-weight: 700; color: #1F4E79; }
+.result-header .inv-sub { font-size: 11px; color: #5a6a7e; margin-top: 2px; }
+.result-body { padding: 16px; }
+
+.field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.field-group label {
+  display: block; font-size: 11px; font-weight: 600; color: #5a6a7e;
+  text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px;
+}
+.field-group input {
+  width: 100%; padding: 8px 10px; border: 1.5px solid #d1dce8;
+  border-radius: 7px; font-size: 13px; outline: none; background: #f8fafc;
+}
+.field-group input:focus { border-color: #1F4E79; background: white; }
+
+.items-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px; }
+.items-table th { background: #f0f4f8; padding: 8px 10px; text-align: left; font-weight: 600; color: #5a6a7e; font-size: 11px; text-transform: uppercase; }
+.items-table td { padding: 6px 8px; border-bottom: 1px solid #f0f4f8; }
+.items-table input { width: 100%; border: 1px solid #d1dce8; border-radius: 5px; padding: 5px 7px; font-size: 12px; background: #f8fafc; outline: none; }
+.items-table input:focus { border-color: #1F4E79; background: white; }
+
+.totals-row { display: flex; gap: 10px; margin-bottom: 14px; }
+.tot-box { flex: 1; background: #f8fafc; border-radius: 7px; padding: 8px 12px; text-align: center; }
+.tot-box .tl { font-size: 10px; color: #7a8fa6; text-transform: uppercase; font-weight: 600; }
+.tot-box .tv { font-size: 15px; font-weight: 700; color: #1F4E79; }
+
+.btn-row { display: flex; gap: 10px; }
+.dl-btn { background: #15803d; color: white; border: none; border-radius: 8px; padding: 10px 20px; font-size: 13px; font-weight: 700; cursor: pointer; flex: 1; }
+.dl-btn:hover { background: #166534; }
+.add-item-btn { background: #EBF3FB; color: #1F4E79; border: 1.5px solid #1F4E79; border-radius: 8px; padding: 10px 16px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.add-item-btn:hover { background: #d9eaf7; }
+
+.toast {
+  position: fixed; bottom: 24px; right: 24px; background: #1a2332; color: white;
+  padding: 12px 20px; border-radius: 10px; font-size: 13px; font-weight: 600;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.2); transform: translateY(80px); opacity: 0;
+  transition: all 0.3s; z-index: 999;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.success { background: #15803d; }
+.toast.error { background: #dc2626; }
+
+@media(max-width:600px) {
+  .field-grid { grid-template-columns: 1fr; }
+  .totals-row { flex-direction: column; }
+  .btn-row { flex-direction: column; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">IM</div>
+  <div>
+    <h1>ARN Free Generator</h1>
+    <p>Upload invoice → Auto-read → Download CSV &nbsp;·&nbsp; 100% Free</p>
+  </div>
+</header>
+
+<div class="free-badge">
+  ✅ &nbsp;Completely FREE — No API key, no login, no internet needed after first load. Runs in your browser!
+</div>
+
+<div class="card">
+  <h2>📸 Upload Invoice Images</h2>
+  <div class="upload-zone" id="uploadZone">
+    <input type="file" id="fileInput" accept="image/*" multiple onchange="handleFiles(this.files)">
+    <div class="upload-icon">📄</div>
+    <h3>Drop invoice photos here</h3>
+    <p>Supports JPG, PNG &nbsp;·&nbsp; Multiple files at once</p>
+  </div>
+  <div class="upload-list" id="uploadList"></div>
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+  <button class="process-btn" id="processBtn" onclick="processAll()" disabled>
+    <div class="spinner" id="spinner"></div>
+    <span id="processBtnText">🔍 Read Invoices (Free OCR)</span>
+  </button>
+</div>
+
+<div id="resultsSection" style="display:none">
+  <div class="card" style="padding-bottom:8px">
+    <h2>✅ Extracted ARNs — Check & Download</h2>
+    <div id="resultsList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let files = [];
+let results = [];
+
+const zone = document.getElementById('uploadZone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); handleFiles(e.dataTransfer.files); });
+
+function handleFiles(list) {
+  for (const f of list) {
+    if (!files.find(x => x.name === f.name && x.size === f.size)) files.push(f);
+  }
+  renderList();
+  document.getElementById('processBtn').disabled = files.length === 0;
+}
+
+function renderList() {
+  const el = document.getElementById('uploadList');
+  el.innerHTML = files.map((f, i) => `
+    <div class="upload-item">
+      <img src="${URL.createObjectURL(f)}" onerror="this.style.display='none'">
+      <div class="name">${f.name}</div>
+      <div class="status s-pending" id="st_${i}">Pending</div>
+    </div>
+  `).join('');
+}
+
+function setSt(i, txt, cls) {
+  const el = document.getElementById(`st_${i}`);
+  if (el) { el.textContent = txt; el.className = `status ${cls}`; }
+}
+
+// ── PARSE extracted OCR text ──────────────────────────────────────────────
+function parseInvoice(txt) {
+  const t = txt.replace(/\n/g, ' ').replace(/\s+/g, ' ');
+
+  // Invoice No
+  const invMatch = t.match(/INV(?:OICE)?[\s\S]*?(INNO\/[\d-]+\/[\d]+)/i) ||
+                   t.match(/(INNO\/[\d\-]+\/[\d]+)/i);
+  const invoice_no = invMatch ? invMatch[1].trim() : '';
+
+  // Date (Dated field)
+  const dateMatch = t.match(/Dated\s+(\d{1,2}[-\s](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER)[-\s]\d{2,4})/i) ||
+                    t.match(/(\d{1,2}[-\/](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[-\/]\d{2,4})/i) ||
+                    t.match(/Dated\s+(\d{1,2}[.\-\/]\d{1,2}[.\-\/]\d{2,4})/i);
+  let invoice_date = '';
+  if (dateMatch) {
+    invoice_date = normalizeDate(dateMatch[1].trim());
+  }
+
+  // PO / Buyer's Order No
+  const poMatch = t.match(/Buyer'?s?\s+Order\s+No\.?\s*([\d]+)/i) ||
+                  t.match(/Order\s+No\.?\s*(6\d{9}|7\d{9})/i);
+  const po_no = poMatch ? poMatch[1].trim() : '';
+
+  // Items — Part No, Qty, Amount
+  const items = [];
+
+  // Look for patterns like: B908688210143 ... 100 NOS ... 11.56 ... 1,156.00
+  // or T00686500000249 ... 42 NOS ... 677.00 ... 28,434.00
+  const partPatterns = [
+    /([TB][A-Z0-9]{10,})\s+[\w\s]+?8708[\s\S]*?(\d+)\s*NOS?\s+[\d,.]+\s+NOS\s+([\d,]+\.[\d]{2})/ig,
+    /([TB][A-Z0-9]{10,})[\s\S]*?(\d{1,4})\s*NOS?[\s\S]*?([\d,]+\.\d{2})\s/ig,
+  ];
+
+  let partFound = false;
+  for (const pat of partPatterns) {
+    let m;
+    pat.lastIndex = 0;
+    while ((m = pat.exec(t)) !== null) {
+      const part_no = m[1];
+      const qty = parseInt(m[2]);
+      const base = parseFloat(m[3].replace(/,/g, ''));
+      if (base > 0) {
+        items.push({ part_no, qty, base_amount: base, igst: parseFloat((base * 0.18).toFixed(2)), total: parseFloat((base * 1.18).toFixed(2)) });
+        partFound = true;
+      }
+    }
+    if (partFound) break;
+  }
+
+  // Fallback: look for any part-like code and amounts in table area
+  if (items.length === 0) {
+    const partCodes = [...t.matchAll(/([TB]\d{10,})/g)].map(m => m[1]);
+    const uniqueParts = [...new Set(partCodes)];
+    const amounts = [...t.matchAll(/(\d{1,3}(?:,\d{3})*\.\d{2})/g)].map(m => parseFloat(m[1].replace(/,/g, '')));
+    const qtys = [...t.matchAll(/(\d+)\s*NOS/ig)].map(m => parseInt(m[1]));
+
+    uniqueParts.forEach((part, i) => {
+      const qty = qtys[i] || qtys[0] || 0;
+      // Find a plausible base amount (not IGST, not total — usually middle-range)
+      const bigAmounts = amounts.filter(a => a > 100);
+      const base = bigAmounts[i] || bigAmounts[0] || 0;
+      items.push({ part_no: part, qty, base_amount: base, igst: parseFloat((base * 0.18).toFixed(2)), total: parseFloat((base * 1.18).toFixed(2)) });
+    });
+  }
+
+  // If still nothing, add empty row
+  if (items.length === 0) items.push({ part_no: '', qty: 0, base_amount: 0, igst: 0, total: 0 });
+
+  return { invoice_no, invoice_date, po_no, vendor_code: 'V009423G', hsn: '8708', items };
+}
+
+const MONTHS = { jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12' };
+
+function normalizeDate(str) {
+  // Try DD-Mon-YY or DD-Mon-YYYY
+  const m1 = str.match(/(\d{1,2})[-\s](jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*[-\s](\d{2,4})/i);
+  if (m1) {
+    const d = m1[1].padStart(2,'0');
+    const mo = MONTHS[m1[2].toLowerCase().slice(0,3)];
+    let y = m1[3]; if (y.length === 2) y = '20' + y;
+    return `${d}.${mo}.${y}`;
+  }
+  // DD/MM/YYYY or DD.MM.YYYY
+  const m2 = str.match(/(\d{1,2})[.\-\/](\d{1,2})[.\-\/](\d{2,4})/);
+  if (m2) {
+    const d = m2[1].padStart(2,'0'), mo = m2[2].padStart(2,'0');
+    let y = m2[3]; if (y.length === 2) y = '20' + y;
+    return `${d}.${mo}.${y}`;
+  }
+  return str;
+}
+
+// ── PROCESS ALL FILES ─────────────────────────────────────────────────────
+async function processAll() {
+  if (!files.length) return;
+  const btn = document.getElementById('processBtn');
+  const spinner = document.getElementById('spinner');
+  const btnText = document.getElementById('processBtnText');
+  const prog = document.getElementById('progressWrap');
+  const bar = document.getElementById('progressBar');
+
+  btn.disabled = true; spinner.style.display = 'block';
+  btnText.textContent = 'Reading invoices...';
+  prog.style.display = 'block'; results = [];
+
+  const worker = await Tesseract.createWorker('eng', 1, {
+    logger: m => {
+      if (m.status === 'recognizing text') {
+        // per-file progress handled below
+      }
+    }
+  });
+
+  for (let i = 0; i < files.length; i++) {
+    setSt(i, '🔍 Reading...', 's-reading');
+    bar.style.width = `${Math.round((i / files.length) * 100)}%`;
+    try {
+      const { data: { text } } = await worker.recognize(files[i]);
+      const parsed = parseInvoice(text);
+      parsed._filename = files[i].name;
+      parsed._fileIndex = i;
+      results.push(parsed);
+      setSt(i, '✅ Done', 's-done');
+    } catch (e) {
+      setSt(i, '❌ Error', 's-error');
+    }
+  }
+
+  await worker.terminate();
+  bar.style.width = '100%';
+  spinner.style.display = 'none';
+  btnText.textContent = '🔍 Read Invoices (Free OCR)';
+  btn.disabled = false;
+
+  if (results.length > 0) {
+    renderResults();
+    document.getElementById('resultsSection').style.display = 'block';
+    showToast(`${results.length} invoice(s) read!`, 'success');
+  } else {
+    showToast('Could not read invoices. Try clearer photos.', 'error');
+  }
+}
+
+// ── RENDER RESULTS ────────────────────────────────────────────────────────
+function renderResults() {
+  document.getElementById('resultsList').innerHTML = results.map((r, ri) => {
+    const items = r.items || [];
+    const tb = items.reduce((s, x) => s + (x.base_amount || 0), 0);
+    const ti = items.reduce((s, x) => s + (x.igst || 0), 0);
+    return `
+    <div class="result-card">
+      <div class="result-header">
+        <div>
+          <div class="inv-title">${r.invoice_no || 'Check Invoice No'}</div>
+          <div class="inv-sub">${r._filename}</div>
+        </div>
+      </div>
+      <div class="result-body">
+        <div class="field-grid">
+          <div class="field-group"><label>Invoice No</label><input type="text" id="r${ri}_invno" value="${r.invoice_no}"></div>
+          <div class="field-group"><label>Invoice Date (DD.MM.YYYY)</label><input type="text" id="r${ri}_date" value="${r.invoice_date}" placeholder="11.05.2026"></div>
+          <div class="field-group"><label>PO Number</label><input type="text" id="r${ri}_po" value="${r.po_no}"></div>
+          <div class="field-group"><label>Vendor Code</label><input type="text" id="r${ri}_vendor" value="V009423G"></div>
+          <div class="field-group"><label>HSN</label><input type="text" id="r${ri}_hsn" value="8708"></div>
+        </div>
+        <table class="items-table">
+          <thead><tr><th>Part No</th><th>Qty</th><th>Base Amt (₹)</th><th>IGST (₹)</th><th>Total (₹)</th></tr></thead>
+          <tbody id="r${ri}_tbody">
+            ${items.map((item, ii) => itemRow(ri, ii, item)).join('')}
+          </tbody>
+        </table>
+        <div class="totals-row">
+          <div class="tot-box"><div class="tl">Base</div><div class="tv" id="r${ri}_tbase">₹${tb.toFixed(2)}</div></div>
+          <div class="tot-box"><div class="tl">IGST</div><div class="tv" id="r${ri}_tigst">₹${ti.toFixed(2)}</div></div>
+          <div class="tot-box"><div class="tl">Grand Total</div><div class="tv" id="r${ri}_ttotal">₹${(tb+ti).toFixed(2)}</div></div>
+        </div>
+        <div class="btn-row">
+          <button class="add-item-btn" onclick="addItemRow(${ri})">+ Add Row</button>
+          <button class="dl-btn" onclick="downloadARN(${ri})">⬇ Download ARN CSV</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // attach auto-igst listeners
+  results.forEach((r, ri) => {
+    r.items.forEach((_, ii) => attachCalc(ri, ii));
+  });
+}
+
+function itemRow(ri, ii, item) {
+  return `<tr id="r${ri}_row${ii}">
+    <td><input type="text" id="r${ri}_p${ii}_part" value="${item.part_no || ''}"></td>
+    <td><input type="number" id="r${ri}_p${ii}_qty" value="${item.qty || 0}" style="width:70px" oninput="calcTotals(${ri})"></td>
+    <td><input type="number" id="r${ri}_p${ii}_base" value="${item.base_amount || 0}" step="0.01" oninput="autoIGST(${ri},${ii})"></td>
+    <td><input type="number" id="r${ri}_p${ii}_igst" value="${item.igst || 0}" step="0.01" oninput="calcTotals(${ri})"></td>
+    <td><input type="number" id="r${ri}_p${ii}_total" value="${item.total || 0}" step="0.01" oninput="calcTotals(${ri})"></td>
+  </tr>`;
+}
+
+function attachCalc(ri, ii) {
+  const base = document.getElementById(`r${ri}_p${ii}_base`);
+  if (base) base.addEventListener('input', () => autoIGST(ri, ii));
+}
+
+function autoIGST(ri, ii) {
+  const base = parseFloat(document.getElementById(`r${ri}_p${ii}_base`)?.value) || 0;
+  const igst = parseFloat((base * 0.18).toFixed(2));
+  const total = parseFloat((base * 1.18).toFixed(2));
+  const igstEl = document.getElementById(`r${ri}_p${ii}_igst`);
+  const totalEl = document.getElementById(`r${ri}_p${ii}_total`);
+  if (igstEl) igstEl.value = igst;
+  if (totalEl) totalEl.value = total;
+  calcTotals(ri);
+}
+
+function calcTotals(ri) {
+  let tb = 0, ti = 0;
+  let ii = 0;
+  while (document.getElementById(`r${ri}_p${ii}_base`)) {
+    tb += parseFloat(document.getElementById(`r${ri}_p${ii}_base`).value) || 0;
+    ti += parseFloat(document.getElementById(`r${ri}_p${ii}_igst`).value) || 0;
+    ii++;
+  }
+  const tbase = document.getElementById(`r${ri}_tbase`);
+  const tigst = document.getElementById(`r${ri}_tigst`);
+  const ttotal = document.getElementById(`r${ri}_ttotal`);
+  if (tbase) tbase.textContent = '₹' + tb.toFixed(2);
+  if (tigst) tigst.textContent = '₹' + ti.toFixed(2);
+  if (ttotal) ttotal.textContent = '₹' + (tb + ti).toFixed(2);
+}
+
+let rowCounts = {};
+function addItemRow(ri) {
+  if (!rowCounts[ri]) {
+    // count existing rows
+    let c = 0;
+    while (document.getElementById(`r${ri}_p${c}_part`)) c++;
+    rowCounts[ri] = c;
+  }
+  const ii = rowCounts[ri]++;
+  const tbody = document.getElementById(`r${ri}_tbody`);
+  const tr = document.createElement('tr');
+  tr.id = `r${ri}_row${ii}`;
+  tr.innerHTML = `
+    <td><input type="text" id="r${ri}_p${ii}_part" value=""></td>
+    <td><input type="number" id="r${ri}_p${ii}_qty" value="0" style="width:70px" oninput="calcTotals(${ri})"></td>
+    <td><input type="number" id="r${ri}_p${ii}_base" value="0" step="0.01" oninput="autoIGST(${ri},${ii})"></td>
+    <td><input type="number" id="r${ri}_p${ii}_igst" value="0" step="0.01" oninput="calcTotals(${ri})"></td>
+    <td><input type="number" id="r${ri}_p${ii}_total" value="0" step="0.01" oninput="calcTotals(${ri})"></td>`;
+  tbody.appendChild(tr);
+  attachCalc(ri, ii);
+}
+
+function downloadARN(ri) {
+  const invNo = document.getElementById(`r${ri}_invno`).value.trim();
+  const date = document.getElementById(`r${ri}_date`).value.trim();
+  const po = document.getElementById(`r${ri}_po`).value.trim();
+  const vendor = document.getElementById(`r${ri}_vendor`).value.trim();
+  const hsn = document.getElementById(`r${ri}_hsn`).value.trim();
+
+  const headers = ['PO NO','PART NO','QTY.','Base Amount','','CGST','IGST','UTGST','','HSN','Vendor Code','Invoice No','Invoce Date','Total Amount'];
+  let lines = [headers.join(',')];
+  let ii = 0;
+  while (document.getElementById(`r${ri}_p${ii}_part`)) {
+    const part = document.getElementById(`r${ri}_p${ii}_part`).value.trim();
+    const qty = document.getElementById(`r${ri}_p${ii}_qty`).value;
+    const base = parseFloat(document.getElementById(`r${ri}_p${ii}_base`).value) || 0;
+    const igst = parseFloat(document.getElementById(`r${ri}_p${ii}_igst`).value) || 0;
+    const total = parseFloat(document.getElementById(`r${ri}_p${ii}_total`).value) || (base + igst);
+    lines.push([po, part, qty, base, '', '', igst, '', '', hsn, vendor, invNo, date, total.toFixed(2)].join(','));
+    ii++;
+  }
+
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `ARN_${invNo.replace(/\//g, '-')}.csv`; a.click();
+  URL.revokeObjectURL(url);
+  showToast(`Downloaded: ARN_${invNo.replace(/\//g, '-')}.csv`, 'success');
+}
+
+function showToast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = `toast show ${type}`;
+  setTimeout(() => t.className = 'toast', 3500);
+}
+</script>
+</body>
+</html>
